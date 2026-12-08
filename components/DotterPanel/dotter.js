@@ -30,26 +30,35 @@ class Dotter {
         this.canvasId = CANVAS_ID;
         this.topCanvasId = CANVAS_ID +'-topLayer';
         this.canvasSize = canvasSize;
-        this.windowSize = windowSize;
+        this.windowSize = windowSize = parseInt(windowSize) || 1;
         this.scoringMatrixName = scoringMatrixName;
         this.s1 = s1;
         this.s2 = s2;
         this.minScore = Infinity;
         this.maxScore = -Infinity;
 
-        /* Shorteners for window size bits */
-        this.hws = ~~ (windowSize / 2);   // # of nucleotides on each side
+        /* Shorteners for window size bits.
+           The window "around" a character at index `c` covers indices
+           [c - leftHws, c + hws], which is exactly `windowSize` characters
+           (centered when the window size is odd, one more char on the right when even).
+           In the dot plot, the pixel for a window is placed at the index where it *starts*. */
+        this.hws = ~~ (windowSize / 2);           // # of chars right of the center
+        this.leftHws = windowSize - 1 - this.hws;  // # of chars left of the center
         this.ws2 = windowSize - 1;
 
         /* What depends on input sequences */
         this.ls1 = s1.length;
         this.ls2 = s2.length;
         this.L = Math.max(this.ls1, this.ls2);
-        this.smallSequence = this.L < canvasSize;
-        this.scaleToPx = canvasSize / (this.L - windowSize + 1);
-        this.scaleToSeq = (this.L - windowSize + 1) / canvasSize;
-        this.lastRowIndex = this.coordinateFromSeqIndex(this.ls2 - 2*this.hws);
-        this.lastColIndex = this.coordinateFromSeqIndex(this.ls1 - 2*this.hws);
+        /* Number of complete windows along each sequence (= number of dots per row/column) */
+        this.nw1 = Math.max(this.ls1 - windowSize + 1, 0);
+        this.nw2 = Math.max(this.ls2 - windowSize + 1, 0);
+        this.NW = Math.max(this.L - windowSize + 1, 1);
+        this.smallSequence = this.NW < canvasSize;
+        this.scaleToPx = canvasSize / this.NW;
+        this.scaleToSeq = this.NW / canvasSize;
+        this.lastRowIndex = this.coordinateFromSeqIndex(this.nw2);
+        this.lastColIndex = this.coordinateFromSeqIndex(this.nw1);
 
         /* Init scores array (depends only on canvas size) */
         this.CS2 = canvasSize * canvasSize;
@@ -80,6 +89,27 @@ class Dotter {
      */
     seqIndexFromCoordinate(px) {
         return ~~ (this.scaleToSeq * px);
+    }
+
+    /**
+     * Index of the first char of the window centered on char `index`.
+     */
+    windowStartFromCenter(index) {
+        return index - this.leftHws;
+    }
+
+    /**
+     * Index of the center char of the window starting at char `index`.
+     */
+    centerFromWindowStart(index) {
+        return index + this.leftHws;
+    }
+
+    /**
+     * Pixel coordinate of the dot representing the window centered on char `index`.
+     */
+    coordinateFromCenterIndex(index) {
+        return this.coordinateFromSeqIndex(this.windowStartFromCenter(index));
     }
 
     /**
@@ -143,25 +173,48 @@ class Dotter {
     }
 
     /**
-     * Get the slice of `seq` centered on `index` with `hws` elements on each side.
+     * Get the window of `seq` around `index`: `windowSize` chars from `index - leftHws`
+     * (truncated if it goes beyond the sequence borders).
      * @param seq: full sequence.
      * @param index: zero-based index of the center char in `seq`.
      */
     getSequenceAround(seq, index) {
-        return seq.slice(Math.max(index - this.hws, 0), index + this.hws + 1);
+        let start = this.windowStartFromCenter(index);
+        return seq.slice(Math.max(start, 0), start + this.windowSize);
     }
 
     /**
-     * Calculates the alignment score at position (i,j) with the current window size.
+     * Calculates the alignment score of the windows centered at position (i,j).
+     * This is the score that is drawn at the corresponding dot of the plot.
      * Returns the score (Int16).
      * @param i: index in sequence 2 (vertical).
      * @param j: index in sequence 1 (horizontal).
      */
     scoreAround(i,j) {
-        let ss1 = this.getSequenceAround(this.s1, j);
-        let ss2 = this.getSequenceAround(this.s2, i);
-        let score = this.scoringFunction(ss1, ss2);
-        return score;
+        return this.windowScore(this.windowStartFromCenter(i), this.windowStartFromCenter(j));
+    }
+
+    /**
+     * Calculates the alignment score of the two windows *starting* at position (di,dj).
+     * @param di: index in sequence 2 (vertical) of the first char of the window.
+     * @param dj: index in sequence 1 (horizontal) of the first char of the window.
+     */
+    windowScore(di, dj) {
+        let ws = this.windowSize;
+        // When the sequences are shorter than the window, only compare what is aligned
+        if (di < 0) { dj -= di; di = 0; }
+        if (dj < 0) { di -= dj; dj = 0; }
+        let ss1 = this.s1.slice(dj, dj + ws);
+        let ss2 = this.s2.slice(di, di + ws);
+        return this.scoringFunction(ss1, ss2);
+    }
+
+    /**
+     * Keep track of the extreme scores, used to scale the grey levels.
+     */
+    _updateMinMax(score) {
+        if (score > this.maxScore) this.maxScore = score;
+        if (score < this.minScore) this.minScore = score;
     }
 
     /**
@@ -180,8 +233,11 @@ class Dotter {
         let maxScore = Math.max(score, this.scores[idx]);
         this.scores[idx] = maxScore;
         if (this.smallSequence) {
-            for (let m=0; m < this.scaleToPx; m++) {
-                for (let n=0; n < this.scaleToPx; n++) {
+            // Fill the square up to the next dot, without overlapping it
+            let vsize = this.coordinateFromSeqIndex(i+1) - v;
+            let hsize = this.coordinateFromSeqIndex(j+1) - h;
+            for (let m=0; m < vsize; m++) {
+                for (let n=0; n < hsize; n++) {
                     this.scores[(v+m) * this.canvasSize + (h+n)] = score;
                 }
             }
@@ -200,10 +256,24 @@ class Dotter {
         var score = prevScore
             + this.scoringOneFunction(this.s1[dj + this.ws2], this.s2[di + this.ws2])
             - this.scoringOneFunction(this.s1[dj-1], this.s2[di-1]);
-        if (score > this.maxScore) this.maxScore = score;
-        else if (score < this.minScore) this.minScore = score;
+        this._updateMinMax(score);
         this.pushPixel(di, dj, score);
         return score;
+    }
+
+    /**
+     * Compute all scores along the diagonal whose first window starts at (di0, dj0).
+     * (di, dj) is always the index of the first char of the windows being compared.
+     * @returns {undefined}
+     */
+    _diagonal(di0, dj0) {
+        let nw1 = this.nw1, nw2 = this.nw2;
+        let prevScore = this.windowScore(di0, dj0);
+        this._updateMinMax(prevScore);
+        this.pushPixel(di0, dj0, prevScore);
+        for (let di = di0+1, dj = dj0+1;  di < nw2 && dj < nw1;  di++, dj++) {
+            prevScore = this._oneDiagonalScore(prevScore, di, dj);
+        }
     }
 
     /**
@@ -211,21 +281,9 @@ class Dotter {
      * @returns {undefined}
      */
     topDiagonals() {
-        console.log("TopDiagonals");
-        let hws = this.hws, windowSize = this.windowSize;
-        let ls1 = this.ls1, ls2 = this.ls2;
-        let hlimit = ls1 - hws;
-        let vsize = ls2 - this.ws2;
-        let hsize = ls1 - this.ws2;
-        for (let j=hws; j<hlimit; j++) {
-            let prevScore = this.scoreAround(hws,j); // di,dj = 0
-            this.pushPixel(0, j-hws, prevScore);
-            for (let dj = j-hws+1, di = 1;  // di,dj: leftmost index of the sliding window
-                     dj < hsize && di < vsize;
-                     dj++, di++) {
-                let score = this._oneDiagonalScore(prevScore, di, dj);
-                prevScore = score;
-            }
+        if (this.nw2 === 0) return;
+        for (let dj=0; dj < this.nw1; dj++) {
+            this._diagonal(0, dj);
         }
     }
 
@@ -234,22 +292,9 @@ class Dotter {
      * @returns {undefined}.
      */
     leftDiagonals() {
-        console.log("LeftDiagonals");
-        let hws = this.hws, windowSize = this.windowSize;
-        let ls1 = this.ls1, ls2 = this.ls2;
-        let scoringFunction = this.scoringFunction;
-        let vlimit = ls2 - hws;
-        let vsize = ls2 - this.ws2;
-        let hsize = ls1 - this.ws2;
-        for (let i=hws+1; i<vlimit; i++) {
-            let prevScore = this.scoreAround(i,hws); // di,dj = 0
-            this.pushPixel(i-hws, 0, prevScore);
-            for (let di = i-hws+1, dj = 1;  // di,dj: leftmost index of the sliding window
-                     dj < hsize && di < vsize;
-                     dj++, di++) {
-                let score = this._oneDiagonalScore(prevScore, di, dj);
-                prevScore = score;
-            }
+        if (this.nw1 === 0) return;
+        for (let di=1; di < this.nw2; di++) {
+            this._diagonal(di, 0);
         }
     }
 
@@ -281,7 +326,7 @@ class Dotter {
      */
     alphasFromScores() {
         let alphas = new Uint8ClampedArray(this.CS2);
-        let scoresRange = this.maxScore - this.minScore;   // now any (score / scoresRange) is between 0 and 1
+        let scoresRange = (this.maxScore - this.minScore) || 1;   // now any (score / scoresRange) is between 0 and 1
         let maxk = this.lastRowIndex * this.canvasSize;  // start of the bottom margin - special easier treatment from there on
         for (let k=0; k < maxk; k++) {
             alphas[k] = Math.round(255 * (this.scores[k] - this.minScore) / scoresRange);

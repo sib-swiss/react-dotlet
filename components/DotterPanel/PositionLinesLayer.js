@@ -53,8 +53,8 @@ class PositionLinesLayer extends React.Component {
         /* Compute the pixel coordinates in the square view that correspond
            to the currenly looked-up sequence indices. */
         var d = new Dotter(state);
-        let x = d.coordinateFromSeqIndex(this.state.i);
-        let y = d.coordinateFromSeqIndex(this.state.j);
+        let x = d.coordinateFromCenterIndex(this.state.i);
+        let y = d.coordinateFromCenterIndex(this.state.j);
         let view = state.view;
         x = (x - view.x) * zoomLevel;
         y = (y - view.y) * zoomLevel;
@@ -128,12 +128,13 @@ class PositionLinesLayer extends React.Component {
         // Return corresponding char indices
         let view = state.view;
         let d = new Dotter(state);
+        // The dot under the mouse represents the windows starting at these indices
         let i = d.seqIndexFromCoordinate(view.x + coords.x / zoomLevel);
         let j = d.seqIndexFromCoordinate(view.y + coords.y / zoomLevel);
-
-        // Make sure we don't get out of seq bounds while dragging
-        i = Math.min(Math.max(0, i), d.ls1-1);
-        j = Math.min(Math.max(0, j), d.ls2-1);
+        // ...and we inspect the char at the center of these windows
+        // (the reducer keeps it within the sequence bounds while dragging).
+        i = d.centerFromWindowStart(i);
+        j = d.centerFromWindowStart(j);
 
         store.dispatch(inspectCoordinate(i, j));
     }

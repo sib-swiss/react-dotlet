@@ -4,7 +4,7 @@ import { CHANGE_SEQUENCE, CHANGE_WINDOW_SIZE, CHANGE_SCORING_MATRIX,
 import Dotter from '../DotterPanel/dotter';
 import defaultState from './defaultState';
 import { commonSeqType } from '../InputPanel/input';
-import { viewRectangleCoordinates } from '../common/helpers';
+import { viewRectangleCoordinates, clampToWindowCenter } from '../common/helpers';
 import { MINIMAP_SIZE } from '../constants/constants';
 
 
@@ -37,6 +37,16 @@ let reducer = (state = defaultState, action) => {
             s2 = s2.slice(yy, Math.round(yy + L/zoomLevel) + 1);
         }
         return {s1, s2, view, minimapView};
+    }
+
+    /**
+     * Keep the inspected position (i in s1, j in s2) on a dot of the plot.
+     */
+    function clampPosition(i, j, s1 = state.s1, s2 = state.s2, windowSize = state.windowSize) {
+        return {
+            i: clampToWindowCenter(i, s1.length, windowSize),
+            j: clampToWindowCenter(j, s2.length, windowSize),
+        };
     }
 
     /**
@@ -92,7 +102,7 @@ let reducer = (state = defaultState, action) => {
             newState.s2Type = action.seqtype;
         }
         seq = undefined;  // free space
-        newState.i = 0; newState.j = 0;
+        Object.assign(newState, clampPosition(0, 0, newState.s1, newState.s2));
         let ls1 = newState.s1.length;
         let ls2 = newState.s2.length;
         let addToState = updateScores({s1: newState.s1, s2:newState.s2});
@@ -105,9 +115,10 @@ let reducer = (state = defaultState, action) => {
      * Expects `action.windowSize`.
      */
     case CHANGE_WINDOW_SIZE: {
-        let winsize = action.windowSize || 1;
+        let winsize = parseInt(action.windowSize) || 1;
         let addToState = updateScores({windowSize: winsize});
-        return Object.assign({}, state, addToState, {windowSize: parseInt(winsize)});
+        let pos = clampPosition(state.i, state.j, state.s1, state.s2, winsize);
+        return Object.assign({}, state, addToState, pos, {windowSize: winsize});
     }
 
     /*
@@ -124,7 +135,7 @@ let reducer = (state = defaultState, action) => {
      * Expects `action.i`, `action.j`.
      */
     case INSPECT_COORDINATE: {
-        return Object.assign({}, state, {i: action.i, j: action.j});
+        return Object.assign({}, state, clampPosition(action.i, action.j));
     }
 
     /*
