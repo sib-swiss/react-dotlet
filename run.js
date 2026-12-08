@@ -24,7 +24,7 @@ const config = {
   title: 'Dotlet JS',                                      // Your website title
   url: 'https://github.com/sib-swiss/react-dotlet',        // Your website URL
   project: 'react-dotlet',                                 // Firebase project. See README.md -> How to Deploy
-  trackingID: 'UA-XXXXX-Y',                                // Google Analytics Site's ID
+  matomo: { url: 'https://matomo.sib.swiss/', siteId: '28' }, // Matomo analytics (release builds only)
 };
 
 const tasks = new Map(); // The collection of automation tasks ('clean', 'build', 'publish', etc.)

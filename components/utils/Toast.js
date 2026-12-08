@@ -1,6 +1,6 @@
 import React from 'react';
 import store from '../../core/store';
-import SnackBar from 'material-ui/SnackBar';
+import SnackBar from 'material-ui/Snackbar';
 
 
 class Toast extends React.Component {

@@ -1,20 +1,28 @@
+image: node:22
 
 stages:
-- deps
 - test
 - build
 
-npm:
-    stage: deps
-    script: 
-    - npm install
+cache:
+  key:
+    files:
+    - package-lock.json
+  paths:
+  - .npm/
+
+before_script:
+- npm ci --ignore-scripts --cache .npm --prefer-offline
 
 test_job:
     stage: test
-    script: 
+    script:
     - npm run test
 
 build_job:
     stage: build
-    script: 
-    - node run build
+    script:
+    - node run build --release
+    artifacts:
+      paths:
+      - public/

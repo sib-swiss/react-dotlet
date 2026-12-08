@@ -39,19 +39,30 @@ Started from [Kriasoft's react-static-boilerplate](https://github.com/kriasoft/r
 Build from source
 -----------------
 
-Install node.js and npm, then from the root directory, run
+Requires Node.js 18 or later (tested with Node.js 22, see `.nvmrc`) and npm.
+From the root directory, run
 
 ```
-npm install
-node run build [--release]
+npm ci --ignore-scripts
+node run build --release
 ```
+
+`--ignore-scripts` skips the install scripts of `node-sass` (which no longer
+compiles on recent Node.js versions and is not used, as there are no `.scss` files)
+and of `electron` (only needed for the desktop app, see below).
+The `.npmrc` file sets `legacy-peer-deps`, required by the old React 15 dependencies.
+
+The website is written to `public/`: `public/index.html` and the bundle in `public/dist/`.
+Leave out `--release` for an unminified build with source maps.
 
 Start the test server
 ---------------------
 
 ```
-node run start [--release]
+node run start
 ```
+
+then open http://localhost:3000. Code changes are reloaded automatically.
 
 Run tests
 ---------
@@ -63,13 +74,20 @@ npm run test[:watch]
 Deploy in production
 --------------------
 
+The app is a static website: no server-side code is needed.
+
 ```
-rm -rf public/dist/*
 node run build --release
-scp -r public/* <DESTINATION>
+rsync -av --delete --exclude '*.ejs' --exclude electron-starter.js public/ <DESTINATION>/
 ```
 
-where `<DESTINATION>` is the DocumentRoot in your server configuration.
+where `<DESTINATION>` is the DocumentRoot of the site (e.g. `user@server:/var/www/dotlet`).
+`node run build` already empties `public/dist/`, and `--delete` removes the old bundles
+from the server.
+
+The bundle is referenced as `/dist/main.<hash>.js`, so the site must be served
+from the root of its domain (e.g. `https://dotlet.example.org/`), not from a sub-path.
+To serve it from a sub-path, change `output.publicPath` in `webpack.config.js`.
 
 Build the desktop application version
 -------------------------------------

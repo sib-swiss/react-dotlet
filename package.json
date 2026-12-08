@@ -8,8 +8,8 @@
     "homepage": "./"
   },
   "engines": {
-    "node": ">=6",
-    "npm": ">=3.8"
+    "node": ">=18",
+    "npm": ">=8"
   },
   "dependencies": {
     "babel-polyfill": "^6.9.1",
@@ -122,8 +122,8 @@
     "stylelint": "stylelint \"components/**/*.css\" \"pages/**/*.css\"",
     "lint": "npm run eslint && npm run stylelint",
     "lint:watch": "watch 'npm run lint' components pages core test",
-    "test": "mocha -r jsdom-global/register --require ignore-styles --recursive --compilers js:babel-register test/**/*.js components/**/*test*.js",
-    "test:watch": "mocha -r jsdom-global/register --require ignore-styles --recursive --compilers js:babel-register --watch test/**/*.js components/**/*test*.js",
+    "test": "mocha -r jsdom-global/register --require ignore-styles --recursive --require babel-register test/**/*.js components/**/*test*.js",
+    "test:watch": "mocha -r jsdom-global/register --require ignore-styles --recursive --require babel-register --watch test/**/*.js components/**/*test*.js",
     "clean": "node run clean",
     "build": "node run build",
     "build:debug": "node run build --debug",
