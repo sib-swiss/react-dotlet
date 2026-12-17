@@ -51,9 +51,9 @@ node run build --release
 
 ```
 
-`--ignore-scripts` skips the install scripts of `node-sass` (which no longer
-compiles on recent Node.js versions and is not used, as there are no `.scss` files)
-and of `electron` (only needed for the desktop app, see below).
+`--ignore-scripts` skips the install scripts of old dependencies, such as the
+download of `electron` (only needed for the desktop app, see below).
+Use `npm ci`, not `npm install`, so that the versions of `package-lock.json` are installed.
 The `.npmrc` file sets `legacy-peer-deps`, required by the old React 15 dependencies.
 
 The website is written to `public/`: `public/index.html` and the bundle in `public/dist/`.
