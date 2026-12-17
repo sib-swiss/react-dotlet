@@ -33,7 +33,15 @@ function run(task) {
   console.log(`Starting '${task}'...`);
   return Promise.resolve().then(() => tasks.get(task)()).then(() => {
     console.log(`Finished '${task}' after ${new Date().getTime() - start.getTime()}ms`);
-  }, err => console.error(err.stack));
+  }, (err) => {
+    // Print the error once, then stop the tasks that depend on this one
+    if (!err.reported) {
+      console.error(err.stack);
+      err.reported = true;
+    }
+    console.error(`Failed '${task}'`);
+    throw err;
+  });
 }
 
 //
@@ -77,7 +85,12 @@ tasks.set('bundle', () => {
         reject(err);
       } else {
         console.log(stats.toString(webpackConfig.stats));
-        resolve();
+        if (stats.hasErrors()) {
+          // Don't go on with a broken bundle (e.g. a module that cannot be resolved)
+          reject(new Error('webpack reported errors, see above. Try reinstalling: rm -rf node_modules && npm ci --ignore-scripts'));
+        } else {
+          resolve();
+        }
       }
     });
   });
@@ -163,4 +176,4 @@ tasks.set('start', () => {
 });
 
 // Execute the specified task or default one. E.g.: node run build
-run(process.argv[2] || 'start');
+run(process.argv[2] || 'start').catch(() => { process.exitCode = 1; });
