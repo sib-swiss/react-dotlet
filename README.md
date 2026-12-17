@@ -39,12 +39,16 @@ Started from [Kriasoft's react-static-boilerplate](https://github.com/kriasoft/r
 Build from source
 -----------------
 
-Requires Node.js 18 or later (tested with Node.js 22, see `.nvmrc`) and npm.
+Requires Node.js 18.18 or later (tested with Node.js 22 and 26) and npm.
 From the root directory, run
 
 ```
+rm -rf node_modules
 npm ci --ignore-scripts
+npm dedupe
+npm audit fix
 node run build --release
+
 ```
 
 `--ignore-scripts` skips the install scripts of `node-sass` (which no longer

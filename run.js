@@ -14,7 +14,6 @@ const fs = require('fs');
 const del = require('del');
 const ejs = require('ejs');
 const webpack = require('webpack');
-const firebase = require('firebase-tools');
 const browserSync = require('browser-sync');
 const webpackDevMiddleware = require('webpack-dev-middleware');
 const webpackHotMiddleware = require('webpack-hot-middleware');
@@ -100,8 +99,9 @@ tasks.set('build', () => Promise.resolve()
 tasks.set('publish', () => {
   global.DEBUG = process.argv.includes('--debug') || false;
   return run('build')
-    .then(() => firebase.login({ nonInteractive: false }))
-    .then(() => firebase.deploy({
+    // Loaded here only: firebase-tools 3 crashes on load with Node.js >= 25 (no more buffer.SlowBuffer)
+    .then(() => require('firebase-tools').login({ nonInteractive: false }))
+    .then(() => require('firebase-tools').deploy({
       project: config.project,
       cwd: __dirname,
     }))
